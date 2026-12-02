@@ -1,5 +1,6 @@
 import logging
 
+from django.conf import settings
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from django.utils import timezone
@@ -38,7 +39,7 @@ def health_check(request):
         {
             "trang_thai": "hoat_dong",
             "co_so_du_lieu": "da_ket_noi",
-            "phien_ban": "0.1.0",
+            "phien_ban": settings.APP_VERSION,
             "thong_bao": "Hệ thống CampusFlow đang hoạt động.",
         },
         status=200,

@@ -28,6 +28,9 @@ def role_required(*allowed_roles: str):
         def wrapped_view(request, *args, **kwargs):
             user = request.user
 
+            if not user.is_active:
+                raise PermissionDenied("Tài khoản đã bị vô hiệu hóa.")
+
             if "admin" in allowed_roles and user.is_superuser:
                 return view_func(request, *args, **kwargs)
 

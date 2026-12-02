@@ -117,20 +117,21 @@ def admin_user_create(request):
         form = AdminUserCreateForm(request.POST)
 
         if form.is_valid():
-            user = form.save()
-            create_audit_log(
-                actor=request.user,
-                action="admin.user.created",
-                object_type="User",
-                object_id=user.pk,
-                description=f"Tạo tài khoản {user.username}.",
-                changes={
-                    "role": user.role,
-                    "is_active": user.is_active,
-                    "is_staff": user.is_staff,
-                },
-                request=request,
-            )
+            with transaction.atomic():
+                user = form.save()
+                create_audit_log(
+                    actor=request.user,
+                    action="admin.user.created",
+                    object_type="User",
+                    object_id=user.pk,
+                    description=f"Tạo tài khoản {user.username}.",
+                    changes={
+                        "role": user.role,
+                        "is_active": user.is_active,
+                        "is_staff": user.is_staff,
+                    },
+                    request=request,
+                )
 
             messages.success(
                 request,
@@ -211,18 +212,19 @@ def admin_user_toggle_active(request, pk):
         User.objects.filter(is_superuser=False),
         pk=pk,
     )
+    with transaction.atomic():
+        user.is_active = not user.is_active
+        user.save(update_fields=["is_active"])
 
-    user.is_active = not user.is_active
-    user.save(update_fields=["is_active"])
-    create_audit_log(
-        actor=request.user,
-        action="admin.user.status_changed",
-        object_type="User",
-        object_id=user.pk,
-        description=f"Thay đổi trạng thái tài khoản {user.username}.",
-        changes={"is_active": user.is_active},
-        request=request,
-    )
+        create_audit_log(
+            actor=request.user,
+            action="admin.user.status_changed",
+            object_type="User",
+            object_id=user.pk,
+            description=f"Thay đổi trạng thái tài khoản {user.username}.",
+            changes={"is_active": user.is_active},
+            request=request,
+        )
     state = "mở khóa" if user.is_active else "khóa"
 
     messages.success(
@@ -612,15 +614,17 @@ def admin_toggle_academic_status(request, model_name, pk):
         return HttpResponseNotAllowed(["POST"])
 
     obj = get_object_or_404(model, pk=pk)
-    obj.is_active = not obj.is_active
-    obj.save(update_fields=["is_active", "updated_at"])
-    _audit_admin_change(
-        request,
-        f"admin.{model_name}.status_changed",
-        obj,
-        f"Thay đổi trạng thái {obj}.",
-        {"is_active": obj.is_active},
-    )
+    with transaction.atomic():
+        obj.is_active = not obj.is_active
+        obj.save(update_fields=["is_active", "updated_at"])
+
+        _audit_admin_change(
+            request,
+            f"admin.{model_name}.status_changed",
+            obj,
+            f"Thay đổi trạng thái {obj}.",
+            {"is_active": obj.is_active},
+        )
     messages.success(
         request,
         f"Đã {'kích hoạt' if obj.is_active else 'ngừng hoạt động'} {obj}.",
@@ -1190,16 +1194,17 @@ def admin_classroom_toggle_active(request, pk):
         )
         return redirect("admin_panel:classroom_list")
 
-    obj.is_active = not obj.is_active
-    obj.save(update_fields=["is_active", "updated_at"])
+    with transaction.atomic():
+        obj.is_active = not obj.is_active
+        obj.save(update_fields=["is_active", "updated_at"])
 
-    _audit_admin_change(
-        request,
-        "admin.classroom.status_changed",
-        obj,
-        f"Thay đổi trạng thái phòng {obj.code}.",
-        {"is_active": obj.is_active},
-    )
+        _audit_admin_change(
+            request,
+            "admin.classroom.status_changed",
+            obj,
+            f"Thay đổi trạng thái phòng {obj.code}.",
+            {"is_active": obj.is_active},
+        )
 
     messages.success(request, "Đã cập nhật trạng thái phòng học.")
     return redirect("admin_panel:classroom_list")

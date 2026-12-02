@@ -44,4 +44,8 @@ urlpatterns = [
         "quan-tri/",
         include("apps.dashboards.admin_urls"),
     ),
+    path(
+        "api/analytics/",
+        include("apps.dashboards.analytics_urls"),
+    ),
 ]

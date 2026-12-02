@@ -254,6 +254,59 @@ class TestStudentCheckInService:
                     student=attendance_data["student_profile"],
                 )
 
+    def test_old_token_is_rejected_after_rotation(self, attendance_data):
+        session, old_token = self.create_session(attendance_data)
+
+        session.starts_at = timezone.now() - timedelta(minutes=10)
+        session.expires_at = timezone.now() - timedelta(seconds=1)
+        session.save(update_fields=["starts_at", "expires_at"])
+
+        rotated_session, new_token = self.create_session(attendance_data)
+
+        assert rotated_session.pk == session.pk
+        assert new_token != old_token
+
+        with pytest.raises(ValidationError, match="không tồn tại"):
+            check_in_student(
+                token=old_token,
+                user=attendance_data["student_user"],
+            )
+
+        assert AttendanceRecord.objects.count() == 0
+
+    def test_new_token_allows_student_to_check_in_after_rotation(self, attendance_data):
+        session, _ = self.create_session(attendance_data)
+
+        session.starts_at = timezone.now() - timedelta(minutes=10)
+        session.expires_at = timezone.now() - timedelta(seconds=1)
+        session.save(update_fields=["starts_at", "expires_at"])
+
+        rotated_session, new_token = self.create_session(attendance_data)
+
+        record = check_in_student(
+            token=new_token,
+            user=attendance_data["student_user"],
+        )
+
+        assert rotated_session.pk == session.pk
+        assert record.attendance_session_id == session.pk
+        assert record.student_id == attendance_data["student_profile"].pk
+        assert AttendanceRecord.objects.count() == 1
+
+    def test_closed_session_cannot_be_reopened(self, attendance_data):
+        session, _ = self.create_session(attendance_data)
+
+        session.status = AttendanceSessionStatus.CLOSED
+        session.save(update_fields=["status"])
+
+        with pytest.raises(ValidationError, match="đã được đóng"):
+            self.create_session(attendance_data)
+
+        session.refresh_from_db()
+
+        assert session.status == AttendanceSessionStatus.CLOSED
+        assert AttendanceRecord.objects.count() == 0
+
 
 @pytest.mark.django_db
 class TestStudentCheckInAPI:
@@ -364,3 +417,22 @@ class TestStudentCheckInAPI:
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_inactive_student_cannot_check_in_via_api(
+        self,
+        api_client,
+        attendance_data,
+    ):
+        student = attendance_data["student_user"]
+        student.is_active = False
+        student.save(update_fields=["is_active"])
+
+        api_client.force_authenticate(user=student)
+
+        response = api_client.post(
+            "/api/attendance/check-in/",
+            {"token": "invalid-test-token"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN

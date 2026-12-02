@@ -2,6 +2,7 @@ from datetime import date, time
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.academics.models import (
@@ -21,6 +22,18 @@ from apps.academics.models import (
 from apps.accounts.models import UserRole
 
 User = get_user_model()
+
+
+@pytest.fixture(autouse=True)
+def clear_throttle_cache():
+    """
+    Clear throttle state before and after each attendance test.
+
+    Each test starts with an independent rate-limit state.
+    """
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture

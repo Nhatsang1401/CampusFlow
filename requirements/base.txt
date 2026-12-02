@@ -1,4 +1,3 @@
-
 # Framework chính
 Django>=5.2,<5.3
 
@@ -10,6 +9,10 @@ psycopg[binary]>=3.2,<4
 
 # Environment configuration
 python-dotenv>=1.0,<2
+dj-database-url>=2.3,<4
+
+# Production server
+gunicorn>=23,<24
 
 # Production static files
 whitenoise>=6.8,<7

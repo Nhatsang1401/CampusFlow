@@ -18,7 +18,6 @@ ENV/
 # Database
 *.sqlite3
 *.sqlite3-journal
-db.sqlite3
 
 # Logs
 logs/*
@@ -33,10 +32,15 @@ media/*
 .pytest_cache/
 .coverage
 .coverage.*
+coverage.xml
 htmlcov/
 
 # Ruff
 .ruff_cache/
+
+# Type checking
+.mypy_cache/
+.pyright/
 
 # IDE
 .vscode/
@@ -51,3 +55,10 @@ desktop.ini
 build/
 dist/
 *.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp

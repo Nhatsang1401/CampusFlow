@@ -59,18 +59,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Ngày hiện tại theo múi giờ Việt Nam.
-    const dateElement = document.querySelector("[data-current-date]");
 
-    if (dateElement) {
-        const now = new Date();
+    const dateElements = document.querySelectorAll("[data-current-date]");
 
-        dateElement.textContent = new Intl.DateTimeFormat("vi-VN", {
+    if (dateElements.length > 0) {
+        const formattedDate = new Intl.DateTimeFormat("vi-VN", {
             timeZone: "Asia/Ho_Chi_Minh",
             weekday: "long",
             day: "2-digit",
             month: "2-digit",
             year: "numeric",
-        }).format(now);
+        }).format(new Date());
+
+        dateElements.forEach((element) => {
+            element.textContent = formattedDate;
+        });
     }
 
     // Đánh dấu menu đang được chọn.

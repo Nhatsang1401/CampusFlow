@@ -1481,3 +1481,46 @@ a:focus-visible {
         transition-duration: .01ms !important;
     }
 }
+
+
+
+/* Tablet responsive refinement */
+@media (min-width: 561px) and (max-width: 760px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .dashboard-grid,
+    .dashboard-grid-secondary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .welcome-banner {
+        padding: 22px;
+    }
+}
+
+/* Prevent horizontal overflow on narrow devices */
+@media (max-width: 560px) {
+    .dashboard-content {
+        min-width: 0;
+    }
+
+    .dashboard-grid,
+    .dashboard-column,
+    .panel {
+        min-width: 0;
+    }
+
+    .table-wrap,
+    .course-table-wrap {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .data-table {
+        min-width: 560px;
+    }
+}

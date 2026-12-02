@@ -1,0 +1,2 @@
+# CampusFlow - Runtime dependencies
+-r requirements/base.txt

@@ -3,11 +3,23 @@
 import os
 from pathlib import Path
 
+import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
-load_dotenv(BASE_DIR / ".env")
+# Chọn file môi trường theo DJANGO_SETTINGS_MODULE.
+SETTINGS_MODULE = os.getenv(
+    "DJANGO_SETTINGS_MODULE",
+    "config.settings.development",
+)
+
+if SETTINGS_MODULE.endswith(".production"):
+    ENV_FILE = BASE_DIR / ".env.production"
+else:
+    ENV_FILE = BASE_DIR / ".env"
+
+load_dotenv(ENV_FILE)
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -55,7 +67,7 @@ ALLOWED_HOSTS = env_list(
 )
 
 APP_NAME = os.getenv("APP_NAME", "CampusFlow")
-APP_VERSION = os.getenv("APP_VERSION", "0.1.0")
+APP_VERSION = os.getenv("APP_VERSION", "0.10.1")
 
 
 # ==========================================================
@@ -133,45 +145,53 @@ TEMPLATES = [
 # DATABASE
 # ==========================================================
 
-DB_ENGINE = (
-    os.getenv(
-        "DB_ENGINE",
-        "sqlite",
-    )
-    .strip()
-    .lower()
-)
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
-if DB_ENGINE == "sqlite":
+if DATABASE_URL:
+    # Production platforms such as Render provide DATABASE_URL.
     DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": (os.getenv("DB_NAME") or str(BASE_DIR / "db.sqlite3")),
-            "OPTIONS": {
-                "timeout": 20,
-            },
-        },
-    }
-
-elif DB_ENGINE in {"postgres", "postgresql"}:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.getenv("DB_NAME", "campusflow"),
-            "USER": os.getenv("DB_USER", "postgres"),
-            "PASSWORD": os.getenv("DB_PASSWORD", ""),
-            "HOST": os.getenv("DB_HOST", "127.0.0.1"),
-            "PORT": os.getenv("DB_PORT", "5432"),
-            "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
-            "CONN_HEALTH_CHECKS": True,
-            "OPTIONS": {
-                "connect_timeout": 5,
-            },
-        },
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=int(os.getenv("DB_CONN_MAX_AGE", "60")),
+            conn_health_checks=True,
+        )
     }
 
 else:
-    raise ValueError(f"DB_ENGINE không được hỗ trợ: {DB_ENGINE}")
+    # Keep SQLite and the existing PostgreSQL configuration
+    # for local development and backward compatibility.
+    DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").strip().lower()
+
+    if DB_ENGINE == "sqlite":
+        DATABASES = {
+            "default": {
+                "ENGINE": "django.db.backends.sqlite3",
+                "NAME": os.getenv("DB_NAME") or str(BASE_DIR / "db.sqlite3"),
+                "OPTIONS": {
+                    "timeout": 20,
+                },
+            }
+        }
+
+    elif DB_ENGINE in {"postgres", "postgresql"}:
+        DATABASES = {
+            "default": {
+                "ENGINE": "django.db.backends.postgresql",
+                "NAME": os.getenv("DB_NAME", "campusflow"),
+                "USER": os.getenv("DB_USER", "postgres"),
+                "PASSWORD": os.getenv("DB_PASSWORD", ""),
+                "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+                "PORT": os.getenv("DB_PORT", "5432"),
+                "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+                "CONN_HEALTH_CHECKS": True,
+                "OPTIONS": {
+                    "connect_timeout": 5,
+                },
+            }
+        }
+
+    else:
+        raise ValueError(f"DB_ENGINE không được hỗ trợ: {DB_ENGINE}")
 
 
 # ==========================================================
@@ -273,6 +293,10 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": ("rest_framework.pagination.PageNumberPagination"),
     "PAGE_SIZE": 20,
+    "DEFAULT_THROTTLE_RATES": {
+        "attendance_session_create": "5/minute",
+        "attendance_check_in": "10/minute",
+    },
 }
 
 

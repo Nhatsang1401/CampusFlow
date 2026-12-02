@@ -98,8 +98,24 @@ class AdminUserUpdateForm(forms.ModelForm):
 
     def clean_role(self):
         role = self.cleaned_data["role"]
+
         if role not in UserRole.values:
             raise forms.ValidationError("Vai trò tài khoản không hợp lệ.")
+
+        if self.instance.pk:
+            has_student_profile = StudentProfile.objects.filter(user_id=self.instance.pk).exists()
+            has_lecturer_profile = LecturerProfile.objects.filter(user_id=self.instance.pk).exists()
+
+            if has_student_profile and role != UserRole.STUDENT:
+                raise forms.ValidationError(
+                    "Không thể đổi vai trò vì tài khoản đang liên kết với hồ sơ sinh viên."
+                )
+
+            if has_lecturer_profile and role != UserRole.LECTURER:
+                raise forms.ValidationError(
+                    "Không thể đổi vai trò vì tài khoản đang liên kết với hồ sơ giảng viên."
+                )
+
         return role
 
 
@@ -164,16 +180,25 @@ class AdminStudentProfileForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
         users = User.objects.filter(
             role=UserRole.STUDENT,
             is_superuser=False,
         ).order_by("username")
+
         if self.instance.pk:
             users = users.filter(Q(pk=self.instance.user_id) | Q(student_profile__isnull=True))
         else:
             users = users.filter(student_profile__isnull=True)
+
         self.fields["user"].queryset = users
-        self.fields["academic_class"].queryset = AcademicClass.objects.filter(is_active=True)
+
+        classes = AcademicClass.objects.filter(is_active=True)
+
+        if self.instance.pk and not self.instance.academic_class.is_active:
+            classes = AcademicClass.objects.filter(pk=self.instance.academic_class_id) | classes
+
+        self.fields["academic_class"].queryset = classes
 
 
 class AdminLecturerProfileForm(forms.ModelForm):
@@ -196,21 +221,25 @@ class AdminLecturerProfileForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
         users = User.objects.filter(
             role=UserRole.LECTURER,
             is_superuser=False,
         ).order_by("username")
+
         if self.instance.pk:
-            users = users.filter(pk=self.instance.user_id)
+            users = users.filter(Q(pk=self.instance.user_id) | Q(lecturer_profile__isnull=True))
         else:
-            users = users.exclude(lecturer_profile__isnull=False)
+            users = users.filter(lecturer_profile__isnull=True)
+
         self.fields["user"].queryset = users
-        self.fields["faculty"].queryset = Faculty.objects.filter(is_active=True)
 
-    def models_q_user_profile(user_id):
-        from django.db.models import Q
+        faculties = Faculty.objects.filter(is_active=True)
 
-        return Q(pk=user_id)
+        if self.instance.pk and not self.instance.faculty.is_active:
+            faculties = Faculty.objects.filter(pk=self.instance.faculty_id) | faculties
+
+        self.fields["faculty"].queryset = faculties
 
 
 class AdminAcademicTermForm(forms.ModelForm):

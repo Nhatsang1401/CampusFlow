@@ -110,3 +110,13 @@ class RolePermissionTests(TestCase):
             "/tai-khoan/dang-nhap/",
             response.url,
         )
+
+    def test_inactive_user_cannot_access_protected_view(self):
+        self.student.is_active = False
+        self.student.save(update_fields=["is_active"])
+
+        with self.assertRaises(PermissionDenied):
+            self.get_response(
+                self.student,
+                ["student"],
+            )

@@ -81,18 +81,21 @@ def get_lecturer_dashboard_data(user):
         .count()
     )
 
+    upcoming_session_queryset = ClassSession.objects.filter(
+        timetable__course_section__lecturer=profile,
+        timetable__course_section__is_active=True,
+        timetable__is_active=True,
+        session_date__gte=today,
+        status="upcoming",
+    )
+
+    upcoming_session_count = upcoming_session_queryset.count()
+
     sessions = list(
-        ClassSession.objects.filter(
-            timetable__course_section__lecturer=profile,
-            timetable__course_section__is_active=True,
-            session_date__gte=today,
-            status="upcoming",
-        )
-        .select_related(
+        upcoming_session_queryset.select_related(
             "timetable__course_section__course",
             "timetable__classroom",
-        )
-        .order_by("session_date", "timetable__start_time")[:10]
+        ).order_by("session_date", "timetable__start_time")[:10]
     )
 
     session_ids = [session.pk for session in sessions]
@@ -132,12 +135,7 @@ def get_lecturer_dashboard_data(user):
         "total_sections": sections.count(),
         "total_students": total_students,
         "upcoming_sessions": sessions,
-        "upcoming_session_count": ClassSession.objects.filter(
-            timetable__course_section__lecturer=profile,
-            timetable__course_section__is_active=True,
-            session_date__gte=today,
-            status="upcoming",
-        ).count(),
+        "upcoming_session_count": upcoming_session_count,
         "total_attendance_records": total_attendance_records,
     }
 
@@ -155,13 +153,16 @@ def get_student_dashboard_data(user):
             "has_profile": False,
             "total_sections": 0,
             "upcoming_sessions": [],
+            "upcoming_session_count": 0,
             "recent_attendance": [],
             "unread_notifications": 0,
+            "total_attendance_records": 0,
         }
 
     enrollments = Enrollment.objects.filter(
         student=profile,
         status=EnrollmentStatus.REGISTERED,
+        course_section__is_active=True,
     ).select_related(
         "course_section__course",
         "course_section__term",
@@ -170,19 +171,22 @@ def get_student_dashboard_data(user):
 
     section_ids = enrollments.values_list("course_section_id", flat=True)
 
+    upcoming_session_queryset = ClassSession.objects.filter(
+        timetable__course_section_id__in=section_ids,
+        timetable__course_section__is_active=True,
+        timetable__is_active=True,
+        session_date__gte=today,
+        status="upcoming",
+    )
+
+    upcoming_session_count = upcoming_session_queryset.count()
+
     sessions = list(
-        ClassSession.objects.filter(
-            timetable__course_section_id__in=section_ids,
-            timetable__is_active=True,
-            session_date__gte=today,
-            status="upcoming",
-        )
-        .select_related(
+        upcoming_session_queryset.select_related(
             "timetable__course_section__course",
             "timetable__classroom",
             "timetable__course_section__lecturer__user",
-        )
-        .order_by("session_date", "timetable__start_time")[:10]
+        ).order_by("session_date", "timetable__start_time")[:10]
     )
 
     recent_attendance = (
@@ -199,6 +203,7 @@ def get_student_dashboard_data(user):
         "enrollments": enrollments,
         "total_sections": enrollments.count(),
         "upcoming_sessions": sessions,
+        "upcoming_session_count": upcoming_session_count,
         "recent_attendance": recent_attendance,
         "unread_notifications": Notification.objects.filter(
             recipient=user,

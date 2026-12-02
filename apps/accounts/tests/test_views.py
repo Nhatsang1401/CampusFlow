@@ -188,6 +188,53 @@ class ProfileViewTests(TestCase):
             "student@example.com",
         )
 
+    def test_user_cannot_escalate_role_or_privileges_via_profile(
+        self,
+    ):
+        self.client.force_login(self.user)
+
+        original_role = self.user.role
+
+        response = self.client.post(
+            reverse("accounts:profile_edit"),
+            {
+                "first_name": "An",
+                "last_name": "Nguyen Van",
+                "email": "student@example.com",
+                "phone_number": "0987654321",
+                "role": "lecturer",
+                "is_staff": "on",
+                "is_superuser": "on",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("accounts:profile"),
+        )
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.role, original_role)
+        self.assertFalse(self.user.is_staff)
+        self.assertFalse(self.user.is_superuser)
+
+    def test_inactive_user_cannot_access_profile_with_existing_session(
+        self,
+    ):
+        self.client.force_login(self.user)
+
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+
+        response = self.client.get(reverse("accounts:profile"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(
+            reverse("accounts:login"),
+            response.url,
+        )
+
 
 class PasswordChangeViewTests(TestCase):
     def setUp(self):
